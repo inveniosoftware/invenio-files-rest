@@ -141,6 +141,12 @@ def send_stream(
     # Force Content-Disposition for application/octet-stream to prevent
     # Content-Type sniffing.
     if as_attachment or mimetype == "application/octet-stream":
+        disposition = "attachment"
+    else:
+        disposition = "inline"
+
+    filenames = {}
+    if filename:
         # see https://github.com/pallets/werkzeug/blob/main/src/werkzeug/utils.py#L456-L465
         try:
             filename.encode("ascii")
@@ -153,9 +159,7 @@ def send_stream(
         else:
             filenames = {"filename": filename}
 
-        headers.add("Content-Disposition", "attachment", **filenames)
-    else:
-        headers.add("Content-Disposition", "inline")
+    headers.add("Content-Disposition", disposition, **filenames)
 
     # Construct response object.
     rv = current_app.response_class(

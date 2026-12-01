@@ -243,8 +243,8 @@ def test_pyfs_send_file(app, pyfs):
         assert res.status_code == 200
         assert "Content-MD5" not in dict(res.headers)
 
-        # Test for absence of Content-Disposition header to make sure that
-        # it's not present when as_attachment=False
+        # Test that the file is served inline, with its filename, when
+        # as_attachment=False
         res = pyfs.send_file(
             "myfilename.txt",
             mimetype="text/plain",
@@ -252,7 +252,7 @@ def test_pyfs_send_file(app, pyfs):
             as_attachment=False,
         )
         assert res.status_code == 200
-        assert "attachment" not in res.headers["Content-Disposition"]
+        assert res.headers["Content-Disposition"] == "inline; filename=myfilename.txt"
 
 
 def test_pyfs_send_file_for_download(app, pyfs):
@@ -295,17 +295,17 @@ def test_pyfs_send_file_xss_prevention(app, pyfs):
         assert h["X-Permitted-Cross-Domain-Policies"] == "none"
         assert h["X-Frame-Options"] == "deny"
         assert h["X-XSS-Protection"] == "1; mode=block"
-        assert h["Content-Disposition"] == "inline"
+        assert h["Content-Disposition"] == "inline; filename=myfilename.html"
 
         # Image
         h = pyfs.send_file("image.png", mimetype="image/png").headers
         assert h["Content-Type"] == "image/png"
-        assert h["Content-Disposition"] == "inline"
+        assert h["Content-Disposition"] == "inline; filename=image.png"
 
         # README text file
         h = pyfs.send_file("README").headers
         assert h["Content-Type"] == "text/plain; charset=utf-8"
-        assert h["Content-Disposition"] == "inline"
+        assert h["Content-Disposition"] == "inline; filename=README"
 
         # Zip
         h = pyfs.send_file("archive.zip").headers
@@ -359,7 +359,13 @@ def test_non_unicode_filename(app, pyfs):
     with app.test_request_context():
         res = pyfs.send_file("żółć.txt", mimetype="text/plain", checksum=checksum)
         assert res.status_code == 200
-        assert res.headers["Content-Disposition"] == "inline"
+        assert set(res.headers["Content-Disposition"].split("; ")) == set(
+            [
+                "inline",
+                "filename=zoc.txt",
+                "filename*=UTF-8''%C5%BC%C3%B3%C5%82%C4%87.txt",
+            ]
+        )
 
 
 def test_get_fs_deprecation(pyfs):
