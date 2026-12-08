@@ -9,6 +9,13 @@
 Changes
 =======
 
+Version v6.2.1 (released 2026-12-08)
+
+- fix(i18n): clear fuzzy catalog headers
+- fix(i18n): disable fuzzy compilation
+- build: bump min required Python to 3.11
+- fix(helpers): set filename for inline files
+
 Version v6.2.0 (released 2026-11-24)
 
 - chore(setup): bump dependencies
