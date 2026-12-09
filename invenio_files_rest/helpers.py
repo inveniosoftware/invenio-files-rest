@@ -19,34 +19,58 @@ from werkzeug.datastructures import Headers
 MIMETYPE_TEXTFILES = {"readme"}
 
 MIMETYPE_WHITELIST = {
+    "audio/aac",
+    "audio/flac",
+    "audio/mp4",
     "audio/mpeg",
     "audio/ogg",
     "audio/wav",
     "audio/webm",
+    "audio/x-flac",
+    "audio/x-wav",
+    "image/avif",
+    "image/bmp",
     "image/gif",
     "image/jpeg",
     "image/png",
     "image/tiff",
+    "image/webp",
     "text/plain",
+    "video/mp4",
+    "video/ogg",
+    "video/quicktime",
+    "video/webm",
 }
 """List of whitelisted MIME types.
 
 .. warning::
 
    Do not add new types to this list unless you know what you are doing. You
-   could potentially open up for XSS attacks.
+   could potentially open up for XSS attacks. For examples of types that
+   execute JavaScript even with ``nosniff``, see
+   https://github.com/BlackFan/content-type-research/blob/master/XSS.md
+   (a community list, not an exhaustive one).
 """
 
 MIMETYPE_PLAINTEXT = {
     "application/javascript",
     "application/json",
+    "application/x-sh",
+    "application/x-tex",
     "application/xhtml+xml",
     "application/xml",
+    "application/yaml",
     "text/css",
     "text/csv",
     "text/html",
     "image/svg+xml",
 }
+"""MIME types served as ``text/plain``.
+
+Any other ``text/*`` type, and any ``+json`` or ``+xml`` suffix type, is served
+as ``text/plain`` too. This covers known script-executing types, e.g. those
+in https://github.com/BlackFan/content-type-research/blob/master/XSS.md.
+"""
 
 
 def chunk_size_or_default(chunk_size):
@@ -206,12 +230,17 @@ def send_stream(
 
 def sanitize_mimetype(mimetype, filename=None):
     """Sanitize a MIME type so the browser does not render the file."""
-    # Allow some few mime type like plain text, images and audio.
+    # Normalize to the bare lowercase type, e.g. "Image/PNG; foo=bar" -> "image/png"
+    mimetype = (mimetype or "").split(";", 1)[0].strip().lower()
+    # Allow some few mime type like plain text, images, audio and video.
     if mimetype in MIMETYPE_WHITELIST:
         return mimetype
-    # Rewrite HTML, JavaScript, CSS etc to text/plain.
-    if mimetype in MIMETYPE_PLAINTEXT or (
-        filename and filename.lower() in MIMETYPE_TEXTFILES
+    # Rewrite HTML, JavaScript, CSS, SVG, source code etc to text/plain.
+    if (
+        mimetype in MIMETYPE_PLAINTEXT
+        or mimetype.startswith("text/")
+        or mimetype.endswith(("+json", "+xml"))
+        or (filename and filename.lower() in MIMETYPE_TEXTFILES)
     ):
         return "text/plain"
     # Default
