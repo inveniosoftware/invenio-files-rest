@@ -5,7 +5,61 @@
 
 import pytest
 
-from invenio_files_rest.helpers import make_path
+from invenio_files_rest.helpers import make_path, sanitize_mimetype
+
+
+@pytest.mark.parametrize(
+    "mimetype,filename,expected",
+    [
+        # Whitelisted
+        ("image/png", None, "image/png"),
+        ("image/webp", None, "image/webp"),
+        ("image/avif", None, "image/avif"),
+        ("audio/x-wav", None, "audio/x-wav"),
+        ("audio/x-flac", None, "audio/x-flac"),
+        ("video/mp4", None, "video/mp4"),
+        ("video/webm", None, "video/webm"),
+        ("text/plain", None, "text/plain"),
+        # Rendered or scriptable types become text/plain
+        ("text/html", None, "text/plain"),
+        ("application/xhtml+xml", None, "text/plain"),
+        ("image/svg+xml", None, "text/plain"),
+        ("application/javascript", None, "text/plain"),
+        ("text/javascript", None, "text/plain"),
+        ("text/css", None, "text/plain"),
+        ("text/xml", None, "text/plain"),
+        ("application/xml", None, "text/plain"),
+        ("application/rss+xml", None, "text/plain"),
+        ("application/json", None, "text/plain"),
+        ("application/ld+json", None, "text/plain"),
+        ("application/geo+json", None, "text/plain"),
+        ("application/yaml", None, "text/plain"),
+        ("text/markdown", None, "text/plain"),
+        ("text/x-python", None, "text/plain"),
+        ("text/tab-separated-values", None, "text/plain"),
+        ("application/x-tex", None, "text/plain"),
+        ("application/x-sh", None, "text/plain"),
+        # Parameters and case are normalized
+        ("IMAGE/PNG", None, "image/png"),
+        ("image/png; foo=bar", None, "image/png"),
+        ("TEXT/HTML", None, "text/plain"),
+        ("text/html;charset=utf-8", None, "text/plain"),
+        # README files
+        (None, "README", "text/plain"),
+        ("application/octet-stream", "ReadMe", "text/plain"),
+        # Everything else
+        ("application/pdf", None, "application/octet-stream"),
+        ("application/wasm", None, "application/octet-stream"),
+        ("application/zip", None, "application/octet-stream"),
+        ("application/octet-stream", "data.bin", "application/octet-stream"),
+        ("foo/bar", None, "application/octet-stream"),
+        ("", None, "application/octet-stream"),
+        (None, None, "application/octet-stream"),
+    ],
+)
+def test_sanitize_mimetype(mimetype, filename, expected):
+    """Test MIME type sanitization."""
+    assert sanitize_mimetype(mimetype, filename=filename) == expected
 
 
 def test_make_path():
