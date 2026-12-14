@@ -6,7 +6,9 @@
 import hashlib
 from calendar import timegm
 from functools import partial
+from io import BytesIO
 
+from flask import request
 from invenio_i18n import gettext as _
 from werkzeug.exceptions import HTTPException
 
@@ -109,17 +111,22 @@ class FileStorage(object):
         as_attachment=False,
     ):
         """Send the file to the client."""
-        try:
-            fp = self.open(mode="rb")
-        except FileNotFoundError as e:
-            raise StorageError(
-                errors=[e], description=_("Could not send file: File not found")
-            )
-        except Exception as e:
-            raise StorageError(
-                errors=[e],
-                description=_("Could not send file: %(error)s") % {"error": e},
-            )
+        if request.method == "HEAD":
+            # A HEAD response has no body, and opening the file can be a round
+            # trip to remote storage. Size, checksum and mtime are already known.
+            fp = BytesIO()
+        else:
+            try:
+                fp = self.open(mode="rb")
+            except FileNotFoundError as e:
+                raise StorageError(
+                    errors=[e], description=_("Could not send file: File not found")
+                )
+            except Exception as e:
+                raise StorageError(
+                    errors=[e],
+                    description=_("Could not send file: %(error)s") % {"error": e},
+                )
 
         try:
             md5_checksum = None

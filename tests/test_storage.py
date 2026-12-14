@@ -5,6 +5,7 @@
 
 import errno
 import os
+from datetime import datetime
 from io import BytesIO
 from os.path import dirname, exists, getsize, join
 from unittest.mock import patch
@@ -316,6 +317,27 @@ def test_pyfs_send_file_xss_prevention(app, pyfs):
         h = pyfs.send_file("doc.pdf").headers
         assert h["Content-Type"] == "application/octet-stream"
         assert h["Content-Disposition"] == "attachment; filename=doc.pdf"
+
+
+def test_pyfs_send_file_head_does_not_open(app, pyfs_testpath):
+    """HEAD is answered from the known size and checksum, without opening the file.
+
+    With remote storage the open is a network round trip, made only to send no body.
+    """
+    # Nothing was saved at this path, so opening it fails
+    s = PyFSFileStorage(pyfs_testpath, size=8, modified=datetime(2026, 1, 1))
+
+    with app.test_request_context(method="HEAD"):
+        res = s.send_file("myfilename.txt", mimetype="text/plain", checksum="md5:abc")
+
+    assert res.status_code == 200
+    assert res.headers["Content-Length"] == "8"
+    assert res.headers["Content-MD5"] == "abc"
+    assert res.headers["ETag"] == '"md5:abc"'
+    assert res.headers["Last-Modified"] == "Thu, 01 Jan 2026 00:00:00 GMT"
+
+    with app.test_request_context(method="GET"):
+        pytest.raises(StorageError, s.send_file, "myfilename.txt")
 
 
 def test_pyfs_send_file_fail(app, pyfs):
