@@ -390,6 +390,18 @@ def test_non_unicode_filename(app, pyfs):
         )
 
 
+def test_control_characters_filename(app, pyfs):
+    """Test that control characters are left out of Content-Disposition."""
+    uri, size, checksum = pyfs.save(BytesIO(b"HelloWorld"))
+
+    with app.test_request_context():
+        res = pyfs.send_file(
+            "a\nb\x1a.dat", mimetype="application/octet-stream", checksum=checksum
+        )
+        assert res.status_code == 200
+        assert res.headers["Content-Disposition"] == "attachment; filename=ab.dat"
+
+
 def test_get_fs_deprecation(pyfs):
     """Test deprecation of _get_fs method."""
 

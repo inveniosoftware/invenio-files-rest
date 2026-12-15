@@ -169,20 +169,7 @@ def send_stream(
     else:
         disposition = "inline"
 
-    filenames = {}
-    if filename:
-        # see https://github.com/pallets/werkzeug/blob/main/src/werkzeug/utils.py#L456-L465
-        try:
-            filename.encode("ascii")
-        except UnicodeEncodeError:
-            simple = unicodedata.normalize("NFKD", filename)
-            simple = simple.encode("ascii", "ignore").decode("ascii")
-            # safe = RFC 5987 attr-char
-            quoted = quote(filename, safe="!#$&+-.^_`|~")
-            filenames = {"filename": simple, "filename*": f"UTF-8''{quoted}"}
-        else:
-            filenames = {"filename": filename}
-
+    filenames = content_disposition_filenames(filename) if filename else {}
     headers.add("Content-Disposition", disposition, **filenames)
 
     # Construct response object.
@@ -226,6 +213,25 @@ def send_stream(
             rv.headers["Accept-Ranges"] = "bytes"
 
     return rv
+
+
+def content_disposition_filenames(filename):
+    """Content-Disposition filename parameters, RFC 5987 encoded for non-ASCII names."""
+    # Control characters are invalid in a header value, e.g. "\n" makes werkzeug
+    # raise and "\x1a" makes proxies and file servers answer with a 400.
+    filename = "".join(c for c in filename if unicodedata.category(c) != "Cc")
+    if not filename:
+        return {}
+    # see https://github.com/pallets/werkzeug/blob/3.1.9/src/werkzeug/utils.py#L448-L461
+    try:
+        filename.encode("ascii")
+    except UnicodeEncodeError:
+        simple = unicodedata.normalize("NFKD", filename)
+        simple = simple.encode("ascii", "ignore").decode("ascii")
+        # safe = RFC 5987 attr-char
+        quoted = quote(filename, safe="!#$&+-.^_`|~")
+        return {"filename": simple, "filename*": f"UTF-8''{quoted}"}
+    return {"filename": filename}
 
 
 def sanitize_mimetype(mimetype, filename=None):

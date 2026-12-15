@@ -5,7 +5,11 @@
 
 import pytest
 
-from invenio_files_rest.helpers import make_path, sanitize_mimetype
+from invenio_files_rest.helpers import (
+    content_disposition_filenames,
+    make_path,
+    sanitize_mimetype,
+)
 
 
 @pytest.mark.parametrize(
@@ -60,6 +64,28 @@ from invenio_files_rest.helpers import make_path, sanitize_mimetype
 def test_sanitize_mimetype(mimetype, filename, expected):
     """Test MIME type sanitization."""
     assert sanitize_mimetype(mimetype, filename=filename) == expected
+
+
+@pytest.mark.parametrize(
+    "filename, expected",
+    [
+        ("data.csv", {"filename": "data.csv"}),
+        ("a\tb\r\nc.txt", {"filename": "abc.txt"}),
+        ("nul\x00\x7f.txt", {"filename": "nul.txt"}),
+        ("\x01\x02", {}),
+        (
+            "Va\x1alitila \u00e4.png",
+            {"filename": "Valitila a.png", "filename*": "UTF-8''Valitila%20%C3%A4.png"},
+        ),
+        (
+            "\u017c\u00f3\u0142\u0107.dat",
+            {"filename": "zoc.dat", "filename*": "UTF-8''%C5%BC%C3%B3%C5%82%C4%87.dat"},
+        ),
+    ],
+)
+def test_content_disposition_filenames(filename, expected):
+    """Test the Content-Disposition filename parameters."""
+    assert content_disposition_filenames(filename) == expected
 
 
 def test_make_path():
