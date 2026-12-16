@@ -9,6 +9,12 @@
 Changes
 =======
 
+Version v6.3.0 (released 2026-12-16)
+
+- fix(helpers): drop control characters from Content-Disposition filenames
+- fix(helpers): update MIME type sanitization lists
+- fix(storage): don't open the file for HEAD requests
+
 Version v6.2.1 (released 2026-12-08)
 
 - fix(i18n): clear fuzzy catalog headers
